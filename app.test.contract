@@ -1,0 +1,20 @@
+test "placing a note while stopped plays it; removing does not"
+  tap "cell-0-2"
+  expect sound has "assets/kick.wav" at 0
+  clock +500
+  tap "cell-0-2"
+  expect sound missing "assets/kick.wav" at 500
+
+test "placing a note while playing adds no extra sound"
+  tap "play"
+  clock +300
+  tap "cell-1-1"
+  expect sound missing "assets/clap.wav" at 300
+
+test "stop fades: steps inside the fade start silent, nothing is cut loud"
+  tap "play"
+  clock +1100
+  tap "play"
+  clock +400
+  expect sound has "assets/stab.wav" at 1209.6774193548388 gain 0
+  expect sound has "assets/kick.wav" at 967.741935483871 gain 0 by stop

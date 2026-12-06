@@ -1,0 +1,401 @@
+use ShaderState from "@exact/shader"
+
+sound "assets/kick.wav"
+sound "assets/clap.wav"
+sound "assets/hat.wav"
+sound "assets/stab.wav"
+
+timeline Transport
+
+keyframes digitInUp
+  from translate="0px 45%" opacity=0
+keyframes digitOutUp
+  to translate="0px -45%" opacity=0
+keyframes digitInDown
+  from translate="0px -45%" opacity=0
+keyframes digitOutDown
+  to translate="0px 45%" opacity=0
+
+keyframes level
+  from opacity=0
+  to opacity=1
+keyframes levelB
+  from opacity=0
+  to opacity=1
+
+keyframes travel
+  0% scale="0.0518 0.03" opacity=0
+  2.5% scale="0.0582 0.0337" opacity=1
+  6.25% scale="0.0691 0.0402" opacity=1
+  12.5% scale="0.092 0.0538" opacity=1
+  18.75% scale="0.1223 0.0721" opacity=1
+  25% scale="0.162 0.0965" opacity=1
+  31.25% scale="0.2138 0.1293" opacity=1
+  37.5% scale="0.2806 0.1732" opacity=1
+  43.75% scale="0.3656 0.232" opacity=1
+  50% scale="0.4714 0.3107" opacity=1
+  56.25% scale="0.5984 0.4162" opacity=1
+  62.5% scale="0.7425 0.5574" opacity=1
+  66% scale="0.8257 0.6565" opacity=1
+  69% scale="0.894 0.7554" opacity=1
+  71.5% scale="0.9452 0.849" opacity=1
+  73.5% scale="0.9796 0.9323" opacity=1
+  75% scale="1.0 1.0" opacity=1
+  76.5% scale="1.0152 1.08" opacity=0
+  100% scale="1.0152 1.08" opacity=0
+keyframes travelB
+  0% scale="0.0518 0.03" opacity=0
+  2.5% scale="0.0582 0.0337" opacity=1
+  6.25% scale="0.0691 0.0402" opacity=1
+  12.5% scale="0.092 0.0538" opacity=1
+  18.75% scale="0.1223 0.0721" opacity=1
+  25% scale="0.162 0.0965" opacity=1
+  31.25% scale="0.2138 0.1293" opacity=1
+  37.5% scale="0.2806 0.1732" opacity=1
+  43.75% scale="0.3656 0.232" opacity=1
+  50% scale="0.4714 0.3107" opacity=1
+  56.25% scale="0.5984 0.4162" opacity=1
+  62.5% scale="0.7425 0.5574" opacity=1
+  66% scale="0.8257 0.6565" opacity=1
+  69% scale="0.894 0.7554" opacity=1
+  71.5% scale="0.9452 0.849" opacity=1
+  73.5% scale="0.9796 0.9323" opacity=1
+  75% scale="1.0 1.0" opacity=1
+  76.5% scale="1.0152 1.08" opacity=0
+  100% scale="1.0152 1.08" opacity=0
+
+shape Transport
+  state: string
+  reason: string
+  bpm: number
+  anchorAt: number
+  anchorBeat: number
+
+shape Step
+  beat: number
+  src: string
+  gain: number
+  group: string
+  note: number
+  velocity: number
+  channel: number
+  duration: number
+  haptic: string
+
+shape Track
+  beats: number
+  loops: number
+  offset: number
+  output: string
+  steps: Step[]
+
+shape Lane
+  n: number
+  name: string
+  src: string
+  rgb: string
+  hi: string
+  deep: string
+  gain: number
+
+shape Segment
+  x: number
+  y: number
+  width: number
+  height: number
+
+shape Viewport
+  width: number
+  height: number
+  safeAreaLeft: number
+  safeAreaRight: number
+  safeAreaTop: number
+  safeAreaBottom: number
+  horizontalViewportSegments: number
+  verticalViewportSegments: number
+  segments: Segment[]
+
+shape Box
+  x: number
+  y: number
+  width: number
+  height: number
+
+shape FieldGeometry
+  available: bool
+  frame: option<Box>
+
+shape Hit
+  lane: number
+  step: number
+
+fn lanes(): Lane[] = [Lane(n=0, name="Kick", src="assets/kick.wav", rgb="182, 92, 240", hi="#DDB0FF", deep="#8A3CC4", gain=1), Lane(n=1, name="Clap", src="assets/clap.wav", rgb="88, 190, 250", hi="#B4E6FF", deep="#2D8CCB", gain=0.8), Lane(n=2, name="Hat", src="assets/hat.wav", rgb="255, 82, 96", hi="#FFB3BA", deep="#D23A48", gain=0.6), Lane(n=3, name="Stab", src="assets/stab.wav", rgb="250, 186, 52", hi="#FFE29A", deep="#D3951B", gain=0.7)]
+fn rgba(rgb: string, a: number): string = `rgba(${rgb}, ${a})`
+
+fn vy(): number = 36
+fn sy(): number = 84
+fn by(): number = 96
+fn x0(n: number): number = 6 + 22 * n
+fn bow(t: number): number = t * (1.75 - 0.75 * t)
+fn depth(y: number): number = (y - vy()) / (sy() - vy())
+fn at(x: number, y: number): number = 50 + (x - 50) * bow(depth(y))
+fn pt(x: number, t: number): string = `${50 + (x - 50) * bow(t)}% ${vy() + (sy() - vy()) * t}%`
+fn down(): number[] = [0.02, 0.0232, 0.0304, 0.0407, 0.0538, 0.0694, 0.0873, 0.1075, 0.1297, 0.1541, 0.1804, 0.2086, 0.2387, 0.2705, 0.3042, 0.3395, 0.3766, 0.4153, 0.4556, 0.4976, 0.5411, 0.5861, 0.6327, 0.6808, 0.7304, 0.7815, 0.834, 0.8879, 0.9432, 1]
+fn up(): number[] = [1, 0.9432, 0.8879, 0.834, 0.7815, 0.7304, 0.6808, 0.6327, 0.5861, 0.5411, 0.4976, 0.4556, 0.4153, 0.3766, 0.3395, 0.3042, 0.2705, 0.2387, 0.2086, 0.1804, 0.1541, 0.1297, 0.1075, 0.0873, 0.0694, 0.0538, 0.0407, 0.0304, 0.0232, 0.02]
+fn curved(xl: number, xr: number, t0: number, t1: number): string = `polygon(${pt(xl, t0)}, ${down().filter(t => t > t0 and t < t1).map(t => pt(xl, t)).join(", ")}, ${pt(xl, t1)}, ${pt(xr, t1)}, ${up().filter(t => t > t0 and t < t1).map(t => pt(xr, t)).join(", ")}, ${pt(xr, t0)})`
+fn band(xl: number, xr: number, top: number, bottom: number): string = `polygon(${at(xl, top)}% ${top}%, ${at(xr, top)}% ${top}%, ${at(xr, bottom)}% ${bottom}%, ${at(xl, bottom)}% ${bottom}%)`
+fn lane(n: number, inset: number, top: number, bottom: number): string = band(x0(n) + inset, x0(n) + 22 - inset, top, bottom)
+fn surface(n: number, inset: number, t0: number): string = curved(x0(n) + inset, x0(n) + 22 - inset, t0, 1)
+
+fn below(x: number, y: number): number = 50 + (x - 50) * (1 + 0.25 * (y - sy()) / (sy() - vy()))
+fn edgeL(n: number): number = x0(n) + 0.4
+fn edgeR(n: number): number = x0(n) + 21.6
+fn padTop(): number = sy() - 2
+fn padBottom(): number = by() + 4
+fn padLeft(n: number): number = min(edgeL(n), below(edgeL(n), by())) - 2
+fn padRight(n: number): number = max(edgeR(n), below(edgeR(n), by())) + 2
+fn rx(x: number, n: number): number = (x - padLeft(n)) / (padRight(n) - padLeft(n)) * 100
+fn ry(y: number): number = (y - padTop()) / (padBottom() - padTop()) * 100
+fn padPoint(x: number, y: number, n: number): string = `${rx(x, n)}% ${ry(y)}%`
+fn padShape(n: number, i: number): string = `polygon(${padPoint(edgeL(n) + i, sy() + i * 0.6, n)}, ${padPoint(edgeR(n) - i, sy() + i * 0.6, n)}, ${padPoint(below(edgeR(n), by() - 2.2) - i, by() - 2.2 - i * 0.6, n)}, ${padPoint(below(edgeR(n), by() - 0.9) - i - 0.35, by() - 0.65 - i * 0.6, n)}, ${padPoint(below(edgeR(n), by()) - i - 1.1, by() - i * 0.6, n)}, ${padPoint(below(edgeR(n), by()) - i - 2.6, by() - i * 0.6, n)}, ${padPoint(below(edgeL(n), by()) + i + 2.6, by() - i * 0.6, n)}, ${padPoint(below(edgeL(n), by()) + i + 1.1, by() - i * 0.6, n)}, ${padPoint(below(edgeL(n), by() - 0.9) + i + 0.35, by() - 0.65 - i * 0.6, n)}, ${padPoint(below(edgeL(n), by() - 2.2) + i, by() - 2.2 - i * 0.6, n)})`
+fn labelTop(): number = ry(sy())
+fn labelBottom(): number = 100 - ry(by())
+
+fn mid(n: number): number = x0(n) + 11
+
+fn pct(t: number, cycle: number): string = `${round(t / cycle * 10000) / 100}%`
+fn phase(pos: number, start: number, cycle: number): number = 0 - (((pos - start) % cycle) + cycle) % cycle
+fn lv(turn: number): string = turn == 0 ? "level" : "levelB"
+fn tv(turn: number): string = turn == 0 ? "travel" : "travelB"
+fn flash(cycle: number, start: number, pos: number, turn: number): string = `${lv(turn)} ${cycle}ms linear(1 0%, 0.45 ${pct(40, cycle)}, 0.15 ${pct(80, cycle)}, 0 ${pct(120, cycle)}, 0 100%) ${phase(pos, start, cycle)}ms infinite`
+fn glow(cycle: number, start: number, pos: number, turn: number): string = `${lv(turn)} ${cycle}ms linear(0.9 0%, 0.5 ${pct(80, cycle)}, 0.15 ${pct(200, cycle)}, 0 ${pct(320, cycle)}, 0 100%) ${phase(pos, start, cycle)}ms infinite`
+fn glide(cycle: number, start: number, pos: number, turn: number): string = `${tv(turn)} ${cycle}ms linear ${phase(pos, start, cycle)}ms infinite`
+
+fn style(): number = 6
+
+fn digit(c: string): number = match parseNumber(c) { case some(n) => n, case none => 0 }
+
+fn srcOf(n: number): string = lanes().filter(l => l.n == n).map(l => l.src).join("")
+
+fn onlyIf(on: bool, a: string): string = on ? a : "none"
+
+fn has(hits: Hit[], lane: number, step: number): bool = hits.filter(h => h.lane == lane and h.step == step).length > 0
+fn tone(hits: Hit[], l: Lane, step: number): string = has(hits, l.n, step) ? rgba(l.rgb, 1) : "#1C1726"
+
+routes nav
+  home "/"
+    tempo "/tempo"
+
+component AfterbeatProto
+  state playing = false
+  state bpm = 124
+  state draft = 124
+  state pos = 0
+  state synced = ""
+  state turn = 0
+  state syncBeat = 484
+  state deferMs = 0
+  state deferTo = 124
+  state lightSteps = true persist
+  state stopping = false
+  state take = 0
+  state rollUp = true
+  state fogP0 = 0
+  state fogV0 = 0.2
+  state fogV1 = 0.2
+  state fogTs = 0
+  state fogStart = 0
+  state hits = [Hit(lane=0, step=0), Hit(lane=0, step=4), Hit(lane=1, step=2), Hit(lane=1, step=6), Hit(lane=2, step=1), Hit(lane=2, step=3), Hit(lane=2, step=5), Hit(lane=2, step=7), Hit(lane=3, step=0), Hit(lane=3, step=5)]
+  resource transport = exactTransport() as shape Transport
+  resource fx = exactSurface("shader") as shape ShaderState
+  resource viewport = exactViewport() as shape Viewport
+  resource field = exactGeometry("field", "window") as shape FieldGeometry
+  derive horizon = match field.frame { case some(f) => (f.y + 0.36 * f.height) / max(1, viewport.height), case none => 0.3 }
+  derive anchor = `${transport.anchorAt} ${transport.anchorBeat} ${transport.bpm}`
+  derive book = viewport.width > viewport.height
+  derive sideL = book ? "32px" : "var(--exact-safe-area-inset-left)"
+  derive sideR = book ? "32px" : "var(--exact-safe-area-inset-right)"
+  derive centre = book ? 0.5 : (viewport.safeAreaLeft + (viewport.width - viewport.safeAreaLeft - viewport.safeAreaRight) / 2) / max(1, viewport.width)
+  derive live = transport.state == "playing" and synced != ""
+  derive beat = 60000 / max(1, transport.bpm)
+  derive tracks = lanes().map(l => Track(beats=4, loops=0, offset=0, output="", steps=hits.filter(h => h.lane == l.n).map(h => Step(beat=h.step * 0.5, src=l.src, gain=(stopping ? 0 : l.gain), group=l.name, note=-1, velocity=100, channel=0, duration=0.5, haptic=""))))
+  sequence loop when playing key=take
+    play(tracks, bpm=bpm)
+  task fogClock when fx.presented and fogStart == 0
+    after(1, markFog)
+  task fadeOut when stopping
+    after(260, halt)
+  task deferTempo when deferMs > 0 key=deferMs
+    after(48, applyDeferred)
+  task glide when draft != bpm key=bpm
+    after(120, applyTempo)
+  task follow when transport.state == "playing" key=anchor
+    after(1, sync)
+  action sync
+    turn = 1 - turn
+    syncBeat = beat
+    pos = transport.anchorBeat * beat + performanceNow() - transport.anchorAt
+    synced = anchor
+  action markFog
+    fogStart = performanceNow()
+  action retime(speed: number)
+    fogP0 = fogP0 + (fogV1 - fogV0) * (0 - fogTs - 0.8)
+    fogV0 = fogV1
+    fogV1 = speed
+    fogTs = (performanceNow() - fogStart) / 1000
+  action toggle
+    if playing and not stopping
+      setSounds(gain=0, ramp=260)
+      stopping = true
+      retime(0.2)
+    else
+      if stopping
+        stopSounds()
+        take = take + 1
+      stopping = false
+      playing = true
+      retime(1)
+  action halt
+    stopSounds()
+    playing = false
+    stopping = false
+  action flip(lane: number, step: number)
+    if not has(hits, lane, step) and (not playing or stopping)
+      playSound(srcOf(lane))
+    hits = has(hits, lane, step) ? hits.filter(h => not (h.lane == lane and h.step == step)) : hits.concat([Hit(lane=lane, step=step)])
+    haptic("selection")
+  action toggleLights
+    lightSteps = not lightSteps
+  action openTempo
+    nav = push(nav, "/tempo")
+  action back
+    nav = back(nav)
+  action follow(url: string)
+    nav = go(nav, url)
+  action dragTempo(v: number)
+    rollUp = round(v) >= draft
+    draft = round(v)
+  action releaseTempo(v: number)
+    rollUp = round(v) >= draft
+    draft = round(v)
+    commitTempo(round(v))
+  action applyTempo
+    commitTempo(draft)
+  action commitTempo(v: number)
+    let b = transport.anchorBeat + (performanceNow() - transport.anchorAt) * transport.bpm / 60000
+    let toNext = (ceil(b * 2) / 2 - b) * 60000 / max(1, transport.bpm)
+    if transport.state == "playing" and toNext < 40
+      deferTo = v
+      deferMs = deferMs + 1
+    else
+      bpm = v
+  action applyDeferred
+    bpm = deferTo
+    deferMs = 0
+  action slower
+    rollUp = false
+    let next = max(60, draft - 1)
+    draft = next
+    commitTempo(next)
+  action faster
+    rollUp = true
+    let next = min(180, draft + 1)
+    draft = next
+    commitTempo(next)
+  action audition(src: string)
+    playSound(src)
+  view
+    main testId="root" navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow viewport-fit="cover" width="100%" height="100%" background-color="#0B0613" display="flex" flex-direction="column"
+      for e in stack(nav) key=e.id
+        if e.name == "home"
+          column navigationKey=`${e.id}` navigationBar="none" -exact-safe-area="none" position="absolute" inset=0 display="flex" flex-direction="column"
+            canvas surface=shader(src="assets/haze.wgsl", vx=centre, vy=horizon, p0=fogP0, v0=fogV0, v1=fogV1, ts=fogTs, ramp=1.6, maxFps=30) position="absolute" top=0 left=0 width="100%" height="100%" aria-hidden=true
+            view id="field" position="relative" flex=1 min-height=0 margin-left=`calc(${sideL})` margin-right=`calc(${sideR})` testId="field"
+              for l in lanes() key=l.n
+                view position="absolute" inset=0 pointer-events="none" clip-path=surface(l.n, 0.4, 0.02) background-image=`linear-gradient(to bottom, rgba(8, 5, 16, 0.2) ${vy()}%, rgba(12, 8, 22, 0.88) ${sy()}%)`
+                view position="absolute" inset=0 pointer-events="none" clip-path=surface(l.n, 0.4, 0.02) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0)} ${vy() + 18}%, ${rgba(l.rgb, 0.26)} ${sy()}%)`
+                view position="absolute" inset=0 pointer-events="none" clip-path=surface(l.n, 0.2, 0.02)
+                  view position="absolute" inset=0 filter="blur(3px)"
+                    view position="absolute" inset=0 clip-path=curved(x0(l.n) + 0.3, x0(l.n) + 1.1, 0.02, 1) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0)} ${vy() + 6}%, ${rgba(l.rgb, 0.7)} ${sy()}%)`
+                    view position="absolute" inset=0 clip-path=curved(x0(l.n) + 20.9, x0(l.n) + 21.7, 0.02, 1) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0)} ${vy() + 6}%, ${rgba(l.rgb, 0.7)} ${sy()}%)`
+                view position="absolute" inset=0 pointer-events="none" clip-path=curved(x0(l.n) + 0.45, x0(l.n) + 0.8, 0.02, 1) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0.1)} ${vy() + 2}%, ${rgba(l.rgb, 1)} ${sy()}%)`
+                view position="absolute" inset=0 pointer-events="none" clip-path=curved(x0(l.n) + 21.2, x0(l.n) + 21.55, 0.02, 1) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0.1)} ${vy() + 2}%, ${rgba(l.rgb, 1)} ${sy()}%)`
+                view position="absolute" inset=0 pointer-events="none" filter="blur(7px)"
+                  view position="absolute" inset=0 clip-path=lane(l.n, 0.4, sy() - 1.8, sy() + 1.2) background-color=rgba(l.rgb, 0.95)
+                view position="absolute" inset=0 pointer-events="none" clip-path=lane(l.n, 0.5, sy() - 0.45, sy() + 0.45) background-color=rgba(l.rgb, 1)
+                view position="absolute" inset=0 pointer-events="none" clip-path=lane(l.n, 1.0, sy() - 0.16, sy() + 0.16) background-color="rgba(255, 248, 252, 0.95)"
+                view position="absolute" top=`${padTop()}%` bottom=`${100 - padBottom()}%` left=`${padLeft(l.n)}%` width=`${padRight(l.n) - padLeft(l.n)}%` press=audition(l.src) testId=`pad-${l.n}`
+                  view position="absolute" inset=0 filter="blur(5px)" opacity=0.55
+                    view position="absolute" inset=0 clip-path=padShape(l.n, 0) background-color=rgba(l.rgb, 1)
+                  view position="absolute" inset=0 filter="blur(8px)"
+                    view position="absolute" inset=0 clip-path=`polygon(${padPoint(below(edgeL(l.n), by()) + 1, by() - 1, l.n)}, ${padPoint(below(edgeR(l.n), by()) - 1, by() - 1, l.n)}, ${padPoint(below(edgeR(l.n), by()) - 1, by() + 1.2, l.n)}, ${padPoint(below(edgeL(l.n), by()) + 1, by() + 1.2, l.n)})` background-color=rgba(l.rgb, 0.95)
+                  view position="absolute" inset=0 clip-path=padShape(l.n, 0) background-color=rgba(l.rgb, 0.85)
+                  view position="absolute" inset=0 clip-path=padShape(l.n, 0.35) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0.34)}, ${rgba(l.rgb, 0.16)} 70%, rgba(14, 9, 24, 0.9))` background-color="#120C1E"
+                  view position="absolute" left=0 right=0 top=`${labelTop()}%` bottom=`${labelBottom()}%` display="flex" align-items="center" justify-content="center"
+                    text l.name font-size=20 font-weight=500 color="#F6F0FF"
+              view position="absolute" inset=0 pointer-events="none" opacity=(live and not stopping ? 1 : 0) transition=(live and not stopping ? "opacity 400ms ease-in-out" : "opacity 260ms ease-out")
+                for h in hits key=`${h.lane}-${h.step}`
+                  for l in lanes().filter(x => x.n == h.lane) key=l.n
+                    view position="absolute" inset=0 clip-path=surface(l.n, 0.5, 0.1) background-image=`radial-gradient(ellipse 13% 22% at ${mid(l.n)}% ${sy()}%, rgba(255, 236, 228, 0.75), ${rgba(l.rgb, 0.45)} 45%, ${rgba(l.rgb, 0)} 100%), linear-gradient(to bottom, ${rgba(l.rgb, 0)} ${vy() + 12}%, ${rgba(l.rgb, 0.16)} ${sy() - 22}%, ${rgba(l.rgb, 0.55)} ${sy()}%)` opacity=0
+                      animation=onlyIf(live, glow(4 * syncBeat, h.step * 0.5 * syncBeat, pos, turn)) animation-timeline=Transport
+                    view position="absolute" inset=0 transform-origin=`50% ${vy()}%` opacity=0
+                      animation=onlyIf(live, glide(4 * syncBeat, (h.step * 0.5 - 3) * syncBeat, pos, turn)) animation-timeline=Transport testId=`note-${h.lane}-${h.step}`
+                      view position="absolute" inset=0 filter="blur(4px)"
+                        view position="absolute" inset=0 clip-path=lane(l.n, 3, sy() - 7, sy() - 0.8) background-color=rgba(l.rgb, 0.9)
+                      view position="absolute" inset=0 clip-path=lane(l.n, 3.4, sy() - 6.4, sy() - 1.1) background-image=`linear-gradient(to bottom, ${rgba(l.rgb, 0.85)}, ${rgba(l.rgb, 1)})`
+                    view position="absolute" top=`${padTop()}%` bottom=`${100 - padBottom()}%` left=`${padLeft(l.n)}%` width=`${padRight(l.n) - padLeft(l.n)}%` opacity=0
+                      animation=onlyIf(live, flash(4 * syncBeat, h.step * 0.5 * syncBeat, pos, turn)) animation-timeline=Transport
+                      view position="absolute" inset=0 filter="blur(9px)"
+                        view position="absolute" inset=0 clip-path=padShape(l.n, 0) background-color=rgba(l.rgb, 1)
+                      view position="absolute" inset=0 clip-path=padShape(l.n, 0) background-image=`linear-gradient(to bottom, rgba(255, 240, 236, 0.95), ${rgba(l.rgb, 0.95)} 45%, ${rgba(l.rgb, 0.85)})`
+                      view position="absolute" left=0 right=0 top=`${labelTop()}%` bottom=`${labelBottom()}%` display="flex" align-items="center" justify-content="center"
+                        text l.name font-size=20 font-weight=600 color="#2A0E14"
+            column gap=10 padding-top=14 padding-left=`calc(${sideL} + 16px)` padding-right=`calc(${sideR} + 16px)` padding-bottom="max(20px, calc(var(--exact-safe-area-inset-bottom) + 8px))"
+              for l in lanes() key=l.n
+                row gap=8 align-items="center"
+                  text l.name font-size=16 color="#E9E1F7" width=44 flex-shrink=0
+                  for s in range(8) key=s
+                    view flex=1 height=30 border-radius=7 position="relative" z-index=(has(hits, l.n, s) ? 1 : 0) background-color="#1C1726" press=flip(l.n, s) testId=`cell-${l.n}-${s}` aria-pressed=has(hits, l.n, s) role="button" aria-label=`${l.name}, step ${s + 1}`
+                      view position="absolute" inset=0 pointer-events="none" opacity=(has(hits, l.n, s) ? 1 : 0) scale=(has(hits, l.n, s) ? 1 : 0.86) transition="opacity 140ms cubic-bezier(0.23, 1, 0.32, 1), scale 180ms cubic-bezier(0.23, 1, 0.32, 1)"
+                        if style() == 5
+                          view position="absolute" inset=0 border-radius=9 background-color=rgba(l.rgb, 1) opacity=0.45 filter="blur(6px)"
+                        if style() == 4
+                          view position="absolute" inset=0 border-radius=8 background-color=rgba(l.rgb, 1) opacity=0.5 filter="blur(5px)"
+                          view position="absolute" inset=0 border-radius=7 background-color=rgba(l.rgb, 0.24) border-width=1.5 border-style="solid" border-color=rgba(l.rgb, 1)
+                        if style() == 3
+                          view position="absolute" inset=0 border-radius=7 background-image=`linear-gradient(to bottom, ${l.hi}, ${rgba(l.rgb, 1)} 45%, ${l.deep})`
+                        if style() != 3 and style() != 4
+                          view position="absolute" inset=0 border-radius=7 background-color=rgba(l.rgb, 0.8)
+                        if style() == 6 and lightSteps
+                          view position="absolute" inset=-2 border-radius=9 background-color=rgba(l.rgb, 1) opacity=0 filter="blur(9px)" animation=onlyIf(live, glow(4 * syncBeat, s * 0.5 * syncBeat, pos, turn)) animation-timeline=Transport
+                          view position="absolute" inset=0 border-radius=7 background-color=l.hi opacity=0 animation=onlyIf(live, flash(4 * syncBeat, s * 0.5 * syncBeat, pos, turn)) animation-timeline=Transport
+                        if style() == 2
+                          view position="absolute" top=0 left=6 right=6 height=1.5 border-radius=1 background-color=l.hi
+                  view width=44 flex-shrink=0 aria-hidden=true
+            row position="absolute" top=0 left=0 right=0 padding-top="calc(var(--exact-safe-area-inset-top) + 18px)" padding-left=`calc(${sideL} + 16px)` padding-right="calc(var(--exact-safe-area-inset-right) + 16px)" align-items="center" gap=12
+              text "afterbeat" font-size=32 font-weight=700 letter-spacing=-0.5 color="#F7F1FF" text-box="trim-both cap alphabetic" flex=1
+              button appearance="none" press=openTempo aria-label=`Tempo, ${draft} BPM` testId="bpm" height=44 padding="0px 14px" flex-shrink=0 white-space="nowrap" border-radius=10 background-color="#221B30" display="flex" align-items="center" justify-content="center"
+                text `${draft} BPM` font-size=17 letter-spacing=1 color="#E9E1F7" font-variant-numeric="tabular-nums" text-box="trim-both cap alphabetic"
+              button appearance="none" width=44 height=44 border-radius=10 background-color="#221B30" display="flex" align-items="center" justify-content="center" popovertarget="settings" aria-label="Settings" testId="settings-button"
+                image "symbol:more" width=20 height=20 color="#F7F1FF"
+              view width=44 height=44 border-radius=10 background-color="#221B30" display="flex" align-items="center" justify-content="center" press=toggle testId="play" aria-label=(playing ? "Stop" : "Play") role="button"
+                image (playing ? "symbol:stop-fill" : "symbol:play-fill") width=18 height=18 color="#F7F1FF"
+            column id="settings" popover="auto" role="menu"
+              button press=toggleLights role="menuitemcheckbox" aria-checked=lightSteps testId="light-steps"
+                text "Light up steps"
+        if e.name == "tempo"
+          column navigationKey=`${e.id}` navigationPresentation="modal" navigationDetent="fit-content" navigationBar="none" background-color="#140D20" padding="16px 20px 28px 20px" gap=18
+            row align-items="center" position="relative" height=44
+              text "Tempo" role="heading" aria-level=2 font-size=17 font-weight=600 color="#F7F1FF" position="absolute" left=0 right=0 text-align="center"
+              view flex=1
+              button appearance="none" press=back testId="tempo-done" height=36 padding="0px 16px" border-radius=18 background-color="#2A2338" display="flex" align-items="center" justify-content="center"
+                text "Done" font-size=17 font-weight=600 color="#F7F1FF"
+            column align-items="center" gap=4
+              text `${draft}` font-size=64 font-weight=700 color="#F7F1FF" font-variant-numeric="tabular-nums" -exact-content-transition="numeric" testId="tempo-value"
+              text "BPM" font-size=15 letter-spacing=2 color="#C9C0DA"
+            row gap=14 align-items="center"
+              button press=slower aria-label="Slower" buttonStyle="bordered" testId="slower"
+                image "symbol:minus"
+              input type="range" min=60 max=180 step=1 value=draft input=dragTempo change=releaseTempo aria-label="Tempo" flex=1 min-width=0 testId="tempo-slider"
+              button press=faster aria-label="Faster" buttonStyle="bordered" testId="faster"
+                image "symbol:add"
